@@ -7,6 +7,13 @@
 - **校验**：单测 16/16；把官方实时响应喂给部署文件 → `defaultAgentModelId=gemini-4-hydrogen-sonar`、氢名 `Gemini 4 Hydrogen`、组 9 项、二次调用 null；部署 hash 与源一致；IDE 重启后 16:54:06 fetch 200，日志无 `unknown model`。
 - **备份**：`backups/zk-536-before-default-model-20261201-165145/`（cjs + test）。源仓库 `Antigravity-Injection` 已改，未提交 git。
 
+## 2026-12-01 第三轮：插件版本转正 9.9.537（版本链修复）
+- **问题**：前两轮都靠覆盖扩展目录文件生效，`package.json` 停在 `9.9.536`，CHANGELOG 只写 hotfix1。扩展列表不认更新，一旦有人按版本号重装就会把修复覆盖回去；旧目录 `9.9.528/529` 也还躺在扫描路径里。
+- **做法**：版本升 `9.9.537`（CHANGELOG 首条转正）→ 以仓库为准铺新目录 `zk-agent.zk-proxy-pro-9.9.537`，从 536 继承运行态（`_agcap/_ag-selected.json`、`_origin_mode.txt`、`_injectsbykind.json`、`_lastinject.json`、`_ea_diag.log`）→ `.vsixmanifest` 与 `extensions.json` 注册项同步到 537 → 旧三个目录移到 `C:\Users\Administrator\.antigravity\_extensions-backup-20261201\`。
+- **打包**：新增 `scripts/build-vsix.py`（无 node/vsce 依赖，排除日志/运行态/`__metadata`，README/CHANGELOG 小写重命名，manifest 由 package.json 生成），产出 `dist/zk-proxy-pro-9.9.537.vsix`（459,303 字节，56 项，无重复条目，zip 自检通过）。`package.json` 加 `build:vsix` 脚本。
+- **实测**：单测 67 条全绿（catalog-repair 16 / gemini-compat 38 / ide-context 10 / title 3）。重启 IDE 后 8937 健康（新 pid），Agent 面板输入框 `Gemini 4 Hydrogen (Fast)`，`No Model` 不再出现；此时磁盘上只剩 537 一个版本，证明加载的是新目录。
+- **回滚**：`_extensions-backup-20261201\` 里有 528/529/536 完整目录，`backups\ext-version-bump-20261201-1725\` 有 `extensions.json` 与 536 的 `.vsixmanifest`。
+
 ## 2026-12-01 第二轮：客户端空列表兜底（真因）
 - zk 侧补 `defaultAgentModelId` 后 GUI 仍是 `No Model Selected` → 说明旧 LS **根本不消费**这个字段。
 - 反编译 `dut` 拿到真链路：`E = clientModelConfigs.map(Qun).filter(!disabled).concat(len>0 ? 合成项 : [])`；选中逻辑 `S = … || b.groups[0].options[0]`；自动选中 effect 只在 `E[0]` 存在时触发。官方收窄后 `clientModelConfigs` 为空 → `E=[]` → 下拉空、无默认档、发消息必弹错误卡。**那道「官方非空才追加」的守卫正是把合成项一起挡掉的元凶**（11-24 加它是为了防启动早期误选）。
