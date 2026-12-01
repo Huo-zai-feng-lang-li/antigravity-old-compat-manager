@@ -7,6 +7,13 @@
 - **校验**：单测 16/16；把官方实时响应喂给部署文件 → `defaultAgentModelId=gemini-4-hydrogen-sonar`、氢名 `Gemini 4 Hydrogen`、组 9 项、二次调用 null；部署 hash 与源一致；IDE 重启后 16:54:06 fetch 200，日志无 `unknown model`。
 - **备份**：`backups/zk-536-before-default-model-20261201-165145/`（cjs + test）。源仓库 `Antigravity-Injection` 已改，未提交 git。
 
+## 2026-12-01 第四轮：bootstrap 已知目标登记（快捷方式启动不再碰 workbench）
+- **先纠正上一轮的推测**：`StableBootstrap.ps1` 的 Gemini37 分支本来就有叠加层判断（wb 同时含 `_agGemini37` 与 `__agUid` 即视为健康），所以此前**并没有**真的每次重打 wb；缺的只是 profile 记录，导致每次启动走「未知目标」分支、还要整读 23MB wb 文本。
+- **修复**：向 `profiles/local-generated.json` 追加一条当前状态的 profile（`schemaVersion=8`、`mode=Gemini37`、`patchVersion=compatibility-v13-gemini37-real-route-gemini36`、6 个 target 哈希），备份 `backups/profiles-before-register-20261201.json`。该文件不进 git，属本机运行态。
+- **验证**：`-CheckOnly` → `KnownTarget=true`；随后用真实快捷方式（wscript → `Launch-StableHidden.vbs`）启动整条链路，wb 的 SHA256 与 mtime 全程未变，Agent 面板仍是 `Gemini 4 Hydrogen (Fast)`，无 `No Model Selected`。
+- **性能实测**：bootstrap 约 2.0s（pwsh 冷启 0.53s、四个文件哈希 0.35s、AgentPro 探测 0.13s、模块导入 0.08s，其余为 JSON/IO）。profile 命中后不再读 wb 大文件；本次改动是纯数据登记，**未新增任何运行时开销**。
+- **环境侧观察（非本次改动引入）**：本机代理到 `daily-cloudcode-pa.googleapis.com` 单次 TLS 握手 ~3.8s，官方接口往返 4–12s，控制面 8937 起监听会被拖到启动后 30s 左右；聊天本身正常。
+
 ## 2026-12-01 第三轮：插件版本转正 9.9.537（版本链修复）
 - **问题**：前两轮都靠覆盖扩展目录文件生效，`package.json` 停在 `9.9.536`，CHANGELOG 只写 hotfix1。扩展列表不认更新，一旦有人按版本号重装就会把修复覆盖回去；旧目录 `9.9.528/529` 也还躺在扫描路径里。
 - **做法**：版本升 `9.9.537`（CHANGELOG 首条转正）→ 以仓库为准铺新目录 `zk-agent.zk-proxy-pro-9.9.537`，从 536 继承运行态（`_agcap/_ag-selected.json`、`_origin_mode.txt`、`_injectsbykind.json`、`_lastinject.json`、`_ea_diag.log`）→ `.vsixmanifest` 与 `extensions.json` 注册项同步到 537 → 旧三个目录移到 `C:\Users\Administrator\.antigravity\_extensions-backup-20261201\`。
