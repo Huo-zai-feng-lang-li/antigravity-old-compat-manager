@@ -1,4 +1,18 @@
-# 最新接续状态 (2026-11-16 19:35)
+# 最新接续状态 (2026-12-01 17:00)
+
+## 2026-12-01 修复：打开 IDE 显示「No Model Selected」
+- **现象**：重开 IDE 后输入框 `No Model Selected`，发消息弹 `Select Model to Send Message`；用户判断为「没获取到模型」。
+- **取证**：16:13:15 `fetchAvailableModels` 200（11 models）、16:14:08 一次 `streamGenerateContent` 200，链路通。今天响应 `defaultAgentModelId` 缺失、`agentModelSorts.Recommended` 只剩 `claude-opus-5-5-disabled` / `claude-sonnet-5-5-disabled`；另 `gemini-4-hydrogen-sonar`、`gemini-3.8-flash-tiered` 无 `displayName`（下拉空白行）。旧快照（10-04）里默认是 `gemini-3.8-flash-high`。
+- **修复**：zk `_ag-catalog-repair.cjs`（v9.9.536-hotfix1）新增 `ensureCatalogUsable`：缺名补名 → `defaultAgentModelId` 失效时兜底 `gemini-4-hydrogen-sonar` → Recommended 组补 enabled uid（排 `tab_*`、11-30 下线名单、图像模型，默认档排最前）。全程幂等，无改动返回 null 透传。
+- **校验**：单测 16/16；把官方实时响应喂给部署文件 → `defaultAgentModelId=gemini-4-hydrogen-sonar`、氢名 `Gemini 4 Hydrogen`、组 9 项、二次调用 null；部署 hash 与源一致；IDE 重启后 16:54:06 fetch 200，日志无 `unknown model`。
+- **备份**：`backups/zk-536-before-default-model-20261201-165145/`（cjs + test）。源仓库 `Antigravity-Injection` 已改，未提交 git。
+
+## 2026-12-01 第二轮：客户端空列表兜底（真因）
+- zk 侧补 `defaultAgentModelId` 后 GUI 仍是 `No Model Selected` → 说明旧 LS **根本不消费**这个字段。
+- 反编译 `dut` 拿到真链路：`E = clientModelConfigs.map(Qun).filter(!disabled).concat(len>0 ? 合成项 : [])`；选中逻辑 `S = … || b.groups[0].options[0]`；自动选中 effect 只在 `E[0]` 存在时触发。官方收窄后 `clientModelConfigs` 为空 → `E=[]` → 下拉空、无默认档、发消息必弹错误卡。**那道「官方非空才追加」的守卫正是把合成项一起挡掉的元凶**（11-24 加它是为了防启动早期误选）。
+- 改动 `patch-workbench.mjs`：① dutE / vKc 无条件 `.concat(ARR)`（守卫清零）；② 自动选中加 `globalThis.__agAutoPicked` 只跑一次，避免目录刷新时把合成项跳回官方首项。`verify-workbench.mjs` 断言同步（guard=0、autoPick=2），`ALL-MODELS OK`，wb 23,830,128 字节，product.json checksum 已同步。
+- **实测**：CDP（9000）点开 Agent 面板 → 输入框显示 `Gemini 4 Hydrogen (Fast)`，下拉三项 = Hydrogen (Fast) / Hydrogen (High Effort) / Gemini 3 Flash (Fast)，对话「hi」正常回「你好！…」。**问题闭环**。
+- 说明：现在下拉里没有官方原生项，是因为 LS 下发的 `clientModelConfigs` 仍为空（官方 11 个模型一个都没进客户端配置），不是被前端过滤掉。zk 侧注入的推荐组能不能让 LS 重新产出配置，未验证；如果以后官方配置恢复，合成项会自动跟在后面并去重。
 
 ## 2026-11-16 复核：Gemini 4 / Orchestrator 在本机旧 IDE 仍拿不到
 - 官方 2026-11-12 已发布 Gemini 4 Hydrogen / Argon / Carbon 与 Orchestrator；本机实测仍不可用。

@@ -133,14 +133,21 @@ const patches = [
   { name: 'nKc recommended',
     old: 'return i?(i.groups[0].options||[]).filter(n=>!e.some(s=>s.label===n.label)):[]',
     neu: 'return (i?(i.groups[0].options||[]).filter(n=>!e.some(s=>s.label===n.label))' + noDup('n') + noBlock('n') + ':[]).concat(' + ARR + ')' },
-  // visibleModelConfigs(dut E)：仅当官方配置已加载才追加，避免启动早期 E 仅含合成项被当默认选中
+  // visibleModelConfigs(dut E)：无条件追加。
+  // 2026-12-01：官方目录收窄后 LS 下发的 clientModelConfigs 可能为空（下拉空、启动无默认档），
+  // 原来的「官方非空才追加」守卫在这种情况下会把合成项一并挡掉 → 改成无条件追加。
+  // 默认档的提前选中问题由下面的「只自动选一次」守卫兜住。
   { name: 'dut E modelOptions',
     old: '.filter(F=>!F.disabled),[o?.cascadeModelConfigData])',
-    neu: '.filter(F=>!F.disabled)' + noDup('F') + noBlock('F') + '.concat(((o?.cascadeModelConfigData?.clientModelConfigs||[]).length>0)?' + ARR + ':[]),[o?.cascadeModelConfigData])' },
-  // Xlt store modelOptions(vKc)：同理，官方非空才追加
+    neu: '.filter(F=>!F.disabled)' + noDup('F') + noBlock('F') + '.concat(' + ARR + '),[o?.cascadeModelConfigData])' },
+  // Xlt store modelOptions(vKc)：同理，无条件追加，避免官方为空时 store 里也没有合成项
   { name: 'vKc modelOptions',
     old: 'modelSorts:o,modelOptions:a,',
-    neu: 'modelSorts:o,modelOptions:a' + noDup('n') + noBlock('n') + '.concat(a.length?' + ARR + ':[]),' },
+    neu: 'modelSorts:o,modelOptions:a' + noDup('n') + noBlock('n') + '.concat(' + ARR + '),' },
+  // 启动默认只自动选一次（E 随目录刷新会变，避免合成项先选上、官方加载后又跳回官方首项）
+  { name: 'auto pick once',
+    old: 'fn(()=>{let F=E[0];if(F){if(!u){I(F,!1);return}Kun(u,E)||I(F,!0)}},[E,u,s,I])',
+    neu: 'fn(()=>{let F=E[0];if(F&&!globalThis.__agAutoPicked){globalThis.__agAutoPicked=!0;if(!u){I(F,!1);return}Kun(u,E)||I(F,!0)}},[E,u,s,I])' },
   // 回显匹配：alias:8 被 3.8 与所有 Claude 档共用，优先按最近一次选择的 label 精确匹配
   { name: 'Kun echo match',
     old: 'function Kun(t,e){return e.find(i=>{let n=t?.choice;return n?.case==="model"&&i.value===n?.value||n?.case==="alias"&&i.modelAlias===n?.value})}',

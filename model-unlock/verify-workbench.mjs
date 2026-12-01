@@ -39,18 +39,22 @@ for (const u of uids) {
 const agTargetRefs = (s.match(/__agtarget/g) || []).length;
 const agSelLabelRefs = (s.match(/__agSelLabel/g) || []).length;
 const guardCount = (s.match(/clientModelConfigs\|\|\[\]\)\.length>0/g) || []).length;
+const autoPickRefs = (s.match(/__agAutoPicked/g) || []).length;
 const dedupCount = (s.match(/agDedup/g) || []).length;
 const blockCount = (s.match(/agBlock/g) || []).length;
 console.log('MODE = PATCHED');
 console.log('__agtarget route refs =', agTargetRefs);
 console.log('__agSelLabel refs =', agSelLabelRefs);
 console.log('conditional concat guard count =', guardCount);
+console.log('auto-pick-once guard refs =', autoPickRefs);
 console.log('label dedup guards =', dedupCount);
 console.log('zombie block guards =', blockCount);
-// 断言：旁路路由至少 1、回显至少 1、条件守卫恰为 1、去重守卫恰为 3（nKc / dutE / vKc）、总合成引用 = uids.length * 3
+// 断言：旁路路由至少 1、回显至少 1、条件守卫已取消（0）、自动选中只跑一次（2 处：赋值 + 判断）、
+// 去重守卫恰为 3（nKc / dutE / vKc）、总合成引用 = uids.length * 3
 if (agTargetRefs < 1) { console.log('FAIL: __agtarget route missing'); allOk = false; }
 if (agSelLabelRefs < 1) { console.log('FAIL: __agSelLabel echo missing'); allOk = false; }
-if (guardCount !== 1) { console.log('FAIL: conditional concat guard count = ' + guardCount + ' (expect 1)'); allOk = false; }
+if (guardCount !== 0) { console.log('FAIL: conditional concat guard count = ' + guardCount + ' (expect 0: 合成项应无条件追加)'); allOk = false; }
+if (autoPickRefs !== 2) { console.log('FAIL: auto-pick-once refs = ' + autoPickRefs + ' (expect 2)'); allOk = false; }
 if (dedupCount !== 3) { console.log('FAIL: label dedup guards = ' + dedupCount + ' (expect 3: nKc / dutE / vKc)'); allOk = false; }
 if (blockCount !== 3) { console.log('FAIL: zombie block guards = ' + blockCount + ' (expect 3: nKc / dutE / vKc)'); allOk = false; }
 if (totalSynthetic !== uids.length * 3) { console.log('FAIL: total __agUid refs = ' + totalSynthetic + ' (expect ' + uids.length * 3 + ')'); allOk = false; }
