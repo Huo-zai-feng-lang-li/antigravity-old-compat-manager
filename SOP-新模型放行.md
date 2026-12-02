@@ -63,8 +63,8 @@ IDE 自动更新或修复会覆盖 `workbench.desktop.main.js`，Claude 注入�
 
 ## 五、zk 扩展更新（后端固化）
 
-> **当前部署版本 = `zk-agent.zk-proxy-pro-9.9.537`**（2026-12-01 转正）。它以 9.9.536 的 catalog-repair 为基础，含 `defaultAgentModelId` 兜底 + 推荐组补齐。9.9.537 之前的 9.9.530 段落是历史记录，**换机时以 9.9.537 为准**。
-> 换机获取方式二选一：① 从旧机整目录复制 `%USERPROFILE%\.antigravity\extensions\zk-agent.zk-proxy-pro-9.9.537`（最稳，含运行态）；② 在 `Antigravity-Injection` 仓库按 `package.json` 版本 build 出 vsix 再 `--install-extension`（`*.vsix` 不入 git，`dist/` 为空属正常）。
+> **插件版本不固定，硬要求只有一条：≥ `9.9.530` 且带旁路端点 `__agtarget`**（9.9.530 起才有，用于把真实 uid 经本地代理改道）。当前实测版本 = `zk-agent.zk-proxy-pro-9.9.537`（2026-12-01 转正），但**换机/升级时不必凑这个号**：`一键装好.cmd` 会扫描 `extensions\zk-agent.zk-proxy-pro-*`、按版本号取最高，再按能力（`vendor\bundled-origin\source.js` 含 `__agtarget`，或存在 `_ag-gemini37-compat.cjs`）判定，版本低了会直接报错而不是装出半套。
+> 换机获取方式二选一：① 从旧机整目录复制 `%USERPROFILE%\.antigravity\extensions\zk-agent.zk-proxy-pro-<版本>`（最稳，含运行态）；② 在 `Antigravity-Injection` 仓库按 `package.json` 版本 build 出 vsix 再 `--install-extension`（`*.vsix` 不入 git，`dist/` 为空属正常）。
 
 后端改动已落源码项目 `Antigravity-Injection`，当前发布版 **9.9.530**：`dist/zk-proxy-pro-9.9.530.vsix`（含 `/__agtarget` 与 `_agReadSelected`，**不含** FAM/H2 tee 等实验探针；9.9.529 是首个含本功能的同版本本地修订，9.9.530 为规范化 bump 发布版，二者后端代码一致）。安装该 vsix（或按版本同步源码重新 build）即可保留旁路改道。
 

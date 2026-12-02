@@ -6,7 +6,7 @@
 .DESCRIPTION
   把原来要手跑的两条命令合成一条，并在每一步前后做前置检查与结果断言：
 
-    1. 环境自检：IDE 目录、version.dll/config.json（缺了从仓库根自动补）、zk 插件 9.9.537、node、代理端口
+    1. 环境自检：IDE 目录、version.dll/config.json（缺了从仓库根自动补）、zk 插件（9.9.530+，自动取最高版本）、node、代理端口
     2. 稳定层：StableBootstrap -Mode Gemini37 -NoLaunch（关掉 IDE 后打兼容补丁，不自动拉起）
     3. 模型放行：应用模型放行.ps1（7 个补丁锚点 + 贴图 MIME + Export Blob + profile 同步）
     4. 验收：StableBootstrap -CheckOnly 必须 KnownTarget=true，并打印实际放行清单
@@ -73,14 +73,52 @@ foreach ($name in @('version.dll', 'config.json')) {
     else { Write-Bad "缺少 $name（IDE 根和仓库根都没有）"; $problems.Add("补 $name 到 $InstallRoot") }
 }
 
+# zk 插件版本不固定：扫描 extensions 下所有 zk-agent.zk-proxy-pro-*，取最高版本，
+# 再按"能力"判定（旁路端点 __agtarget / 兼容文件 _ag-gemini37-compat.cjs），而不是按固定版本号。
 $extRoot = Join-Path $env:USERPROFILE '.antigravity\extensions'
-$extDir = Join-Path $extRoot 'zk-agent.zk-proxy-pro-9.9.537'
-if (Test-Path -LiteralPath (Join-Path $extDir 'package.json')) { Write-Ok 'zk 插件 9.9.537 已在位' }
+function ConvertTo-ZkVersion {
+    param([string]$DirName)
+    $match = [regex]::Match($DirName, '^zk-agent\.zk-proxy-pro-(\d+(?:\.\d+)*)$')
+    if (-not $match.Success) { return $null }
+    $parts = @($match.Groups[1].Value.Split('.') | ForEach-Object { [int]$_ })
+    while ($parts.Count -lt 4) { $parts += 0 }
+    try { return [version]::new($parts[0], $parts[1], $parts[2], $parts[3]) } catch { return $null }
+}
+
+$zkList = @(
+    Get-ChildItem -LiteralPath $extRoot -Directory -Filter 'zk-agent.zk-proxy-pro-*' -ErrorAction SilentlyContinue |
+        ForEach-Object { [pscustomobject]@{ Name = $_.Name; Dir = $_.FullName; Version = (ConvertTo-ZkVersion $_.Name) } } |
+        Where-Object { $null -ne $_.Version } |
+        Sort-Object Version -Descending
+)
+$zk = $zkList | Select-Object -First 1
+if ($null -eq $zk) {
+    Write-Bad "缺少 zk 插件（$extRoot 下没有 zk-agent.zk-proxy-pro-*）"
+    $problems.Add('把 zk-agent.zk-proxy-pro-<版本> 整个目录放进 %USERPROFILE%\.antigravity\extensions\')
+}
 else {
-    $others = @(Get-ChildItem -LiteralPath $extRoot -Directory -Filter 'zk-agent.zk-proxy-pro-*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-    if ($others.Count -gt 0) { Write-Bad "插件版本不对：$($others -join ', ')，需要 zk-agent.zk-proxy-pro-9.9.537" }
-    else { Write-Bad "缺少插件目录 $extDir" }
-    $problems.Add('把 zk-agent.zk-proxy-pro-9.9.537 整个目录放进 %USERPROFILE%\.antigravity\extensions\')
+    $zkSource = Join-Path $zk.Dir 'vendor\bundled-origin\source.js'
+    $zkCompat = Join-Path $zk.Dir 'vendor\bundled-origin\_ag-gemini37-compat.cjs'
+    $hasBypass = (Test-Path -LiteralPath $zkSource) -and (
+        (Test-Path -LiteralPath $zkCompat) -or
+        [bool](Select-String -LiteralPath $zkSource -Pattern '__agtarget' -Quiet -ErrorAction SilentlyContinue)
+    )
+    # 插件未来若改目录结构，退一步在整目录里找旁路实现，避免误判成"版本太低"
+    if (-not $hasBypass) {
+        $hit = Get-ChildItem -LiteralPath $zk.Dir -Recurse -File -Include *.js, *.cjs, *.mjs -ErrorAction SilentlyContinue |
+            Select-Object -First 400 |
+            Select-String -Pattern '__agtarget' -List -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($null -ne $hit) { $hasBypass = $true }
+    }
+    if ($zk.Version -lt [version]'9.9.530.0' -or -not $hasBypass) {
+        Write-Bad "zk 插件 $($zk.Name) 缺旁路能力（要求 9.9.530+，且代码里能找到 __agtarget）"
+        $problems.Add('换成 9.9.530 或更新的 zk 插件目录')
+    }
+    else {
+        Write-Ok "zk 插件 $($zk.Name)（旁路可用）"
+        if ($zkList.Count -gt 1) { Write-Warn "extensions 下存在 $($zkList.Count) 个版本，取最高版 $($zk.Name)" }
+    }
 }
 
 if (Get-Command node -ErrorAction SilentlyContinue) { Write-Ok "node $(node -v)" } else { Write-Bad '找不到 node（补丁脚本要用）'; $problems.Add('安装 Node.js 18+') }
