@@ -57,6 +57,7 @@
 IDE 自动更新或修复会覆盖 `workbench.desktop.main.js`，Claude 注入会丢（3.8 的 Gemini37 补丁由 compat-manager 启动器自愈，Claude 这层目前用独立脚本恢复）：
 
 - 完全退出 IDE → 运行 `pwsh -File .\应用模型放行.ps1 -ForceKill` → 重新启动。
+- 想一条命令搞定（稳定层 + 放行 + 两处官方修复 + profile 同步 + 验收）：`.\一键装好.cmd`；只体检用 `.\一键装好.cmd -CheckEnv`，只要官方模型用 `-SkipModelUnlock`，装完直接起来用 `-Launch`。
 - 干净基线 `model-unlock\assets\prod-wb-pre-claude.js`（23,825,890 字节，Gemini37 补丁态，随仓库入库）是脚本的还原源，勿删。
 - 若 IDE 跨大版本导致锚点失配（脚本会打印 `ANCHOR CHECK FAILED` 且不写入），需按第三节重新定位 workbench 锚点（渲染链 nKc/dutE/vKc/Kun/I，逆向脚本在 evidence/inspect-*.mjs、dump-anchors.mjs）。脚本现在一共 7 个锚点：6 处模型/路由注入（下拉 nKc、可见列表 dutE、vKc、自动选中、Kun 回显、I 选择上报）+ 1 处会话导出 Blob 类型；贴图 MIME 表写在模型项字面量里，随 6 处模型锚点一起注入，不单独计锚点。
 

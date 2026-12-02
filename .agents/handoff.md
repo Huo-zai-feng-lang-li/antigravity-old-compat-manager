@@ -109,3 +109,9 @@
 - **启动后 wb 保持 23833583 字节**（叠加层识别生效，Gemini Medium/Low 各 3 处仍在）。
 - **GUI 下拉 9 项**；点选 Gemini Medium → 落盘 `gemini-3.8-flash-medium`。
 - **用户真机确认**：选 Gemini 3.8 Flash (Medium) 能正常对话。
+
+## 2026-12-02 补充：一键入口与模式显示名
+- 新增 `Install-All.ps1` + `一键装好.cmd`：环境自检（缺 version.dll/config.json 自动从仓库补）→ 稳定层 `-Mode Apply`（不启动 IDE）→ `应用模型放行.ps1` → `StableBootstrap -CheckOnly` 断言 `KnownTarget=true` 并打印 MODELS 清单。参数：`-CheckEnv`（只体检）/`-ForceKill`/`-SkipModelUnlock`/`-Launch`；exit code 1..5 对应不同失败阶段。
+- 界面与文档统一显示「兼容模式（Gemini 4 直通）」，内部代号仍是 `Gemini37`、wb 标记仍是 `_agGemini37`（启动器健康检查依赖，未改）。`StableBootstrap -CheckOnly` 新增 `SelectedModeLabel`。
+- 已验证：`Install-All.ps1 -CheckEnv` 全绿（IDE/两文件/插件 9.9.537/node/代理 51081）；`-Mode Diagnose` 输出「兼容模式」；全脚本语法 0 错。
+- 未验：`-Mode Apply` 全链路（会关 IDE，用户机器上有未保存内容，留待用户执行 `.\一键装好.cmd`）。

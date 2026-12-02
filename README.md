@@ -46,6 +46,7 @@ Antigravity IDE **兼容层管理器**，与 [Antigravity-Injection](https://git
 - **新模型放行 SOP（当前 Gemini 4 / 未来模型）**：`SOP-新模型放行.md`
 - **前端放行工具链**：`model-unlock/README.md`
 - 重装到启动全流程（同一台机器覆盖重装）：`Antigravity重装到启动使用流程.md`
+- **一条命令装完**（稳定层 + 模型放行 + 两处修复 + 验收）：`一键装好.cmd`（实调 `Install-All.ps1`，支持 `-CheckEnv` / `-ForceKill` / `-SkipModelUnlock` / `-Launch`）
 - **新电脑从零安装**（空机、无历史备份）：`新电脑从零安装.md`
 - 基础稳定层使用说明：`README-稳定模式.md`
 - 项目规则：`.agents/rules/README.md`
