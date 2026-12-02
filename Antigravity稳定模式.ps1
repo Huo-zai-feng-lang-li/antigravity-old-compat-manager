@@ -26,10 +26,12 @@ if ([string]::IsNullOrWhiteSpace($InstallRoot)) { $InstallRoot = 'D:\Antigravity
 
 function Get-ModeDisplayName {
     param([string]$Mode)
+    # 模式代号 Gemini37 是历史遗留的内部标识（workbench 内标记 _agGemini37 与启动器 profile 都在用），
+    # 与当前放行的模型版本无关；对外一律显示为「兼容模式」，避免每换一代模型就改名。
     switch ($Mode) {
-        'Gemini37' { 'Gemini 3.8 兼容模式' }
-        'Gemini36' { 'Gemini 3.6 兼容模式' }
-        'Stable'   { '稳定模式（仅 Claude）' }
+        'Gemini37' { '兼容模式（Gemini 4 直通）' }
+        'Gemini36' { '兼容模式（旧版代号 Gemini36）' }
+        'Stable'   { '稳定模式（仅官方模型）' }
         default    { $Mode }
     }
 }
@@ -40,7 +42,7 @@ function Format-Status {
     $installedName = Get-ModeDisplayName $Status.InstalledMode
     $cleanMessage = $Status.Message
     if ($cleanMessage.Contains('Gemini37')) {
-        $cleanMessage = $cleanMessage.Replace('Gemini37', 'Gemini 3.8')
+        $cleanMessage = $cleanMessage.Replace('Gemini37', '兼容模式')
     }
     @(
         "结果：$cleanMessage"
@@ -166,7 +168,7 @@ function Get-ModelCatalogReport {
         "来源：$($official.source)"
         "查询时间：$(([datetime]$official.fetchedAt).ToLocalTime().ToString('yyyy-MM-dd HH:mm:ss'))"
         ''
-        '说明：Gemini 3.8 已通过兼容名单放行；其他未知新模型仍不会自动进入 IDE 下拉框。'
+        '说明：兼容模式放行的是 model-unlock\patch-workbench.mjs 里 MODELS 列出的档位（当前为 Gemini 4 Hydrogen 两档 + Gemini 3 Flash）；未列入的新模型仍不会自动进入 IDE 下拉框。'
         ''
         '旧版 IDE 当前可见模型'
     )
@@ -217,11 +219,11 @@ function Show-StableModeGui {
     $pathBox = [Windows.Forms.TextBox]@{ Left = 18; Top = 22; Width = 620; Text = $InstallRoot }
     $browse = [Windows.Forms.Button]@{ Left = 650; Top = 19; Width = 95; Text = '选择目录' }
     $stableRadio = [Windows.Forms.RadioButton]@{
-        Left = 18; Top = 62; Width = 210; Text = '稳定模式（仅 Claude）'
+        Left = 18; Top = 62; Width = 210; Text = '稳定模式（仅官方模型）'
         Checked = $CompatibilityMode -eq 'Stable'
     }
     $gemini37Radio = [Windows.Forms.RadioButton]@{
-        Left = 245; Top = 62; AutoSize = $true; Text = 'Gemini 3.8 兼容模式（保留 Claude）'
+        Left = 245; Top = 62; AutoSize = $true; Text = '兼容模式（Gemini 4 直通）'
         Checked = $CompatibilityMode -eq 'Gemini37'
     }
     $diagnose = [Windows.Forms.Button]@{ Left = 18; Top = 98; Width = 120; Height = 36; Text = '检测状态' }

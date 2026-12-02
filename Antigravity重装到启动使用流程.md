@@ -58,7 +58,7 @@ D:\Desktop\Super-File\AI-IDE\AI\反重力\antigravity-old-compat-manager\一键�
 
 它会自动完成：
 1. 检测 IDE 安装目录（自动回退，不用手动指定路径）
-2. 给 IDE 打兼容补丁（Gemini37 模式，首次重装后需几秒）
+2. 给 IDE 打兼容补丁（兼容模式，首次重装后需几秒）
 3. **自动把桌面和开始菜单的 Antigravity 图标改写成兼容启动**（原始图标自动备份到项目 `backups\shortcuts\` 下，可逆）
 4. 启动 IDE
 

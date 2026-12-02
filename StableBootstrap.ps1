@@ -374,6 +374,7 @@ if ($CheckOnly) {
         AgentProSourceSha256 = $pair.AgentProSource
         AgentProCompatSha256 = $pair.AgentProCompat
         SelectedMode = $selectedMode
+        SelectedModeLabel = if ($selectedMode -eq 'Gemini37') { '兼容模式' } else { '稳定模式' }
         KnownTarget = $null -ne $targetProfile
         KnownStableTarget = $selectedMode -eq 'Stable' -and $null -ne $targetProfile
         ShortcutPath = $shortcutResult
