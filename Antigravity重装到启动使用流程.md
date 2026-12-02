@@ -73,7 +73,7 @@ D:\Desktop\Super-File\AI-IDE\AI\反重力\antigravity-old-compat-manager\一键�
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\应用模型放行.ps1 -ForceKill
 ```
 
-想省事就用合并入口 `.\一键装好.cmd`：它把"稳定层 + 模型放行 + 两处修复 + profile 同步 + 验收"串成一条命令，还有 `-CheckEnv`（只体检）、`-SkipModelUnlock`（不放行）、`-Launch`（装完拉起 IDE）。
+**重装完（装完别启动）直接跑 `.\新环境一键装好.cmd` 即可，它等价于这一步 + 上一步的稳定层**：它把"稳定层 + 模型放行 + 两处修复 + profile 同步 + 验收"串成一条命令，还有 `-CheckEnv`（只体检）、`-SkipModelUnlock`（不放行）、`-Launch`（装完拉起 IDE）。
 
 （旧名 `放行Claude六档.ps1` 仍可用，会自动转发；它早就不放行 Claude 了，别被文件名误导。）
 

@@ -29,8 +29,8 @@
   收尾时用兼容启动器把 IDE 拉起来。
 
 .EXAMPLE
-  .\一键装好.cmd
-  .\一键装好.cmd -ForceKill -Launch
+  .\新环境一键装好.cmd
+  .\新环境一键装好.cmd -ForceKill -Launch
 #>
 [CmdletBinding()]
 param(

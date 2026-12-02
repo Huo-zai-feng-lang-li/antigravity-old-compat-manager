@@ -57,13 +57,13 @@
 IDE 自动更新或修复会覆盖 `workbench.desktop.main.js`，Claude 注入会丢（3.8 的 Gemini37 补丁由 compat-manager 启动器自愈，Claude 这层目前用独立脚本恢复）：
 
 - 完全退出 IDE → 运行 `pwsh -File .\应用模型放行.ps1 -ForceKill` → 重新启动。
-- 想一条命令搞定（稳定层 + 放行 + 两处官方修复 + profile 同步 + 验收）：`.\一键装好.cmd`；只体检用 `.\一键装好.cmd -CheckEnv`，只要官方模型用 `-SkipModelUnlock`，装完直接起来用 `-Launch`。
+- 想一条命令搞定（稳定层 + 放行 + 两处官方修复 + profile 同步 + 验收）：`.\新环境一键装好.cmd`；只体检用 `.\新环境一键装好.cmd -CheckEnv`，只要官方模型用 `-SkipModelUnlock`，装完直接起来用 `-Launch`。
 - 干净基线 `model-unlock\assets\prod-wb-pre-claude.js`（23,825,890 字节，Gemini37 补丁态，随仓库入库）是脚本的还原源，勿删。
 - 若 IDE 跨大版本导致锚点失配（脚本会打印 `ANCHOR CHECK FAILED` 且不写入），需按第三节重新定位 workbench 锚点（渲染链 nKc/dutE/vKc/Kun/I，逆向脚本在 evidence/inspect-*.mjs、dump-anchors.mjs）。脚本现在一共 7 个锚点：6 处模型/路由注入（下拉 nKc、可见列表 dutE、vKc、自动选中、Kun 回显、I 选择上报）+ 1 处会话导出 Blob 类型；贴图 MIME 表写在模型项字面量里，随 6 处模型锚点一起注入，不单独计锚点。
 
 ## 五、zk 扩展更新（后端固化）
 
-> **插件版本不固定，硬要求只有一条：≥ `9.9.530` 且带旁路端点 `__agtarget`**（9.9.530 起才有，用于把真实 uid 经本地代理改道）。当前实测版本 = `zk-agent.zk-proxy-pro-9.9.537`（2026-12-01 转正），但**换机/升级时不必凑这个号**：`一键装好.cmd` 会扫描 `extensions\zk-agent.zk-proxy-pro-*`、按版本号取最高，再按能力（`vendor\bundled-origin\source.js` 含 `__agtarget`，或存在 `_ag-gemini37-compat.cjs`）判定，版本低了会直接报错而不是装出半套。
+> **插件版本不固定，硬要求只有一条：≥ `9.9.530` 且带旁路端点 `__agtarget`**（9.9.530 起才有，用于把真实 uid 经本地代理改道）。当前实测版本 = `zk-agent.zk-proxy-pro-9.9.537`（2026-12-01 转正），但**换机/升级时不必凑这个号**：`新环境一键装好.cmd` 会扫描 `extensions\zk-agent.zk-proxy-pro-*`、按版本号取最高，再按能力（`vendor\bundled-origin\source.js` 含 `__agtarget`，或存在 `_ag-gemini37-compat.cjs`）判定，版本低了会直接报错而不是装出半套。
 > 换机获取方式二选一：① 从旧机整目录复制 `%USERPROFILE%\.antigravity\extensions\zk-agent.zk-proxy-pro-<版本>`（最稳，含运行态）；② 在 `Antigravity-Injection` 仓库按 `package.json` 版本 build 出 vsix 再 `--install-extension`（`*.vsix` 不入 git，`dist/` 为空属正常）。
 
 后端改动已落源码项目 `Antigravity-Injection`，当前发布版 **9.9.530**：`dist/zk-proxy-pro-9.9.530.vsix`（含 `/__agtarget` 与 `_agReadSelected`，**不含** FAM/H2 tee 等实验探针；9.9.529 是首个含本功能的同版本本地修订，9.9.530 为规范化 bump 发布版，二者后端代码一致）。安装该 vsix（或按版本同步源码重新 build）即可保留旁路改道。
