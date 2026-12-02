@@ -58,7 +58,7 @@ Antigravity IDE **兼容层管理器**，与 [Antigravity-Injection](https://git
 1. **启动**：点桌面 `Antigravity` 图标（已改写为 `Launch-StableHidden.vbs` → `StableBootstrap`）。**别直接双击 `D:\Antigravity\Antigravity.exe`**——那条路不走兼容层，会闪退或退回官方模型。
 2. **选模型**：Agent 面板底部下拉，当前三档——`Gemini 4 Hydrogen (Fast)` 日常、`(High Effort)` 难题、`Gemini 3 Flash (Fast)` 便宜快。贴图/文件直接贴，不用再管 `Invalid Media`。
 3. **导出对话**：`… → Export` 生成 `<会话标题>.md`，**无保存框、无提示**；文件落在 IDE 启动目录（实测 `D:\Desktop` 一带），按文件名搜最快。
-4. **出问题 / 重装 IDE 都只有一条命令**：`.\新环境一键装好.cmd`（重装完先别启动 IDE；先 `-CheckEnv` 看环境）。旧名 `一键装好.cmd` 仍可用，会自动转发。它幂等，重复跑不会更坏；只想修「启动变慢/KnownTarget=false」用 `pwsh -File .\应用模型放行.ps1 -ProfileOnly`。
+4. **出问题 / 重装 IDE 都只有一条命令**：`.\新环境一键装好.cmd`（重装完先别启动 IDE；先 `-CheckEnv` 看环境）。它幂等，重复跑不会更坏；只想修「启动变慢/KnownTarget=false」用 `pwsh -File .\应用模型放行.ps1 -ProfileOnly`。
 5. **别手改 `D:\Antigravity` 里的文件**：workbench/main.js 由脚本从基线重打，手改会被覆盖或触发校验失败。回滚用 `pwsh -File .\Antigravity稳定模式.ps1 -Mode Restore`（取 `backups\` 最新一份）。
 
 - 以后加/换模型：改 `model-unlock\patch-workbench.mjs` 顶部 `MODELS` → 跑 `应用模型放行.ps1`，细节见 `SOP-新模型放行.md` 第三节；模型下线用 `model-health.json` 屏蔽。
