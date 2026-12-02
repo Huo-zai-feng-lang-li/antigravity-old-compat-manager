@@ -1,4 +1,15 @@
-# 最新接续状态 (2026-12-01 17:00)
+# 最新接续状态 (2026-12-02 11:20)
+
+## 2026-12-02 修复：合成项贴图 `Invalid Media` + 会话 Export 静默失败 + 命名校正
+- **贴图**：选中合成档贴图弹 `Invalid Media / Selected model does not support this media type`。根因在 `optLit()` 给合成项写 `supportedMimeTypes:new Map()`（空表），而输入框 `JEo(media, cfg.supportedMimeTypes)` 要求 `get(mime) === true`；发送前 `HYc()` 还会按同一张表静默过滤媒体。修：`patch-workbench.mjs` 新增 `MIME` 常量（官方 `fetchAvailableModels.json` 里 Gemini 全系一致的 51 项），注入 `new Map(Object.entries(MIME))`，落盘后 9 处 MIME 表、0 处空 Map。
+- **Export**：点会话面板 `… → Export` 无反应、无文件。根因：`w$c()` 造 `text/plain` Blob，`l4e()` 的 `t4c()` 白名单只放行 `application/octet-stream` 与 image/video/audio/font，其余 `throw new Error("")`（空消息），外层 `catch` 只 `console.error`。证据：Downloads 0 个 `.md`、遥测无 `header-export-md`（该事件在下载后上报）、`l4e/t4c` 源码确定。修：第 7 个补丁 `export blob type` 把 Blob 类型换成 `application/octet-stream`，`download` 属性仍按 `<会话标题>.md` 命名。
+- **命名校正**：`放行Claude六档.ps1` 已更名 **`应用模型放行.ps1`**（旧名保留为转发入口，跑完打印实际放行清单，当前 3 项）；README / SOP / 重装流程 / model-unlock README / 说明书统一改成 Gemini 4 口径，SOP 新增「二·五 命名对照」（`Gemini37`、`_agGemini37`、`prod-wb-pre-claude.js` 是机制代号，与当前模型无关，改名会破 `StableBootstrap` 健康检查）。
+- **落盘状态**：IDE 未运行状态下重打，7 锚点各 1、`SYNTAX OK`、wb 23,841,806 字节、`product.json` checksum `DyApyq1o…ICE`；备份 `backups/pre-mediafix-20261201/`（wb + product.json）。
+- **补丁口径纠正**：7 个锚点 = 6 处模型/路由（nKc / dutE / vKc / auto-pick / Kun-echo / I-select）+ 1 处会话导出；贴图 MIME 表写在模型项字面量里，不单独计锚点。README/SOP/说明书/重装流程已统一。
+- **bootstrap profile 同步（新）**：模型补丁会改 wb 哈希，导致 `KnownTarget=false`、每次启动多读 23MB。`应用模型放行.ps1` 打完补丁后自动重写 `profiles/local-generated.json` 的 Gemini37 目标记录（main/extension/bridge/agentPro 全哈希），再跑 `StableBootstrap -CheckOnly` 断言。新增 `-ProfileOnly`（只同步 profile，不动 IDE），已验证「故意写坏 → 自愈回 KnownTarget=true」。
+- **前置检查**：`应用模型放行.ps1` 现在要求 wb 含 `_agGemini37`，否则拒绝执行——防新机只打前端补丁打出半套状态。
+- **新机文档**：新增 `新电脑从零安装.md`（物料清单 / 装 IDE→dll→zk 9.9.537→代理→稳定层→模型放行→三项验收→坑表），README 与重装流程已加互链。SOP 第五节标注当前部署 = 9.9.537，`dist/*.vsix` 不入库属正常。
+- **未验**：重启后贴图与 Export 的端到端实测（Export 预期静默落到 `%USERPROFILE%\Downloads\<会话标题>.md`）。
 
 ## 2026-12-01 修复：打开 IDE 显示「No Model Selected」
 - **现象**：重开 IDE 后输入框 `No Model Selected`，发消息弹 `Select Model to Send Message`；用户判断为「没获取到模型」。

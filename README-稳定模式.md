@@ -2,7 +2,7 @@
 
 项目仓库：[antigravity-old-compat-manager](https://github.com/Huo-zai-feng-lang-li/antigravity-old-compat-manager)
 
-> **2026-10-04 新增「新模型放行」叠加层（本文未覆盖）**：本文讲的是基础稳定层（启动器白名单 / 图标接管 / 证书绕过，默认 Gemini 3.8）。在此之上现已可放行 **Claude Opus/Sonnet 5.5 各 High/Medium/Low 六档**及未来官方新模型，工具链在 `model-unlock/`、一键脚本 `放行Claude六档.ps1 -ForceKill`，完整说明见 **`SOP-新模型放行.md`** 与 `model-unlock/README.md`。本文其余内容仍适用于基础稳定层。
+> **本文只讲基础稳定层**（启动器白名单 / 图标接管 / 证书绕过）。文中的 `Stable` / `Gemini37` 是**启动器的模式代号**，与当前在用的模型无关——2026-11 起官方目录已下架 Gemini 3.8 与 Claude 4.6，实际可用模型由 `model-unlock/` 放行层提供（当前 **Gemini 4 Hydrogen 两档 + Gemini 3 Flash**），一键入口 `应用模型放行.ps1 -ForceKill`（旧名 `放行Claude六档.ps1` 自动转发），完整说明见 **`SOP-新模型放行.md`** 与 `model-unlock/README.md`。
 
 ## 用途
 

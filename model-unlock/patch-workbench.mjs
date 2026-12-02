@@ -1,8 +1,12 @@
 /**
  * Antigravity 旧版 workbench 新模型放行补丁（正式工具，随仓库入库）。
  *
- * 作用：在渲染进程 workbench.desktop.main.js 的模型下拉/可见列表/store/回显/选择回调
- *       5 个锚点注入放行模型（2026-11-24：4 项 = Gemini 4 Hydrogen / 3.8 Tiered / Claude 4.6 两档）。
+ * 作用：在渲染进程 workbench.desktop.main.js 里共 7 个补丁锚点——
+ *       · 6 处模型/路由放行：下拉 nKc、可见列表 dutE、vKc、自动选中、Kun 回显、I 选择上报
+ *         （当前 MODELS = Gemini 4 Hydrogen 两档 + Gemini 3 Flash (Fast)）；
+ *       · 2 处官方缺陷修复随之一并注入：
+ *         ① 合成项 supportedMimeTypes 空表导致贴图报 Invalid Media（MIME 表写在模型项字面量里，不单独计锚点）；
+ *         ② 会话 Export 用 text/plain Blob 被 l4e() 白名单拒绝而静默失败（export blob type 锚点）。
  *       空表时直接把 wb 还原为干净基线，下拉与官方原生一致。幂等：每次都从干净 Gemini37
  *       基线 assets/prod-wb-pre-claude.js 还原后再注入；注入后先在内存校验语法，
  *       通过才落盘并同步 product.json checksum，失败则任何文件都不写，绝不留半成品。
@@ -111,9 +115,70 @@ try {
 }
 const BLOCKED_LIT = '[' + BLOCKED.map((x) => JSON.stringify(x)).join(',') + ']';
 
+// 合成项的媒体能力表。官方 Qun() 把 proto 的 map 转成 Map<mime, boolean>，
+// 输入框用 JEo(media, cfg.supportedMimeTypes) 逐条校验、发送前用 HYc() 过滤，
+// 取到的值必须严格 === true。旧版这里写的是空 Map → 任何图片/视频/音频都被判
+// "Selected model does not support this media type"（2026-12-01 修）。
+// 取值 = 官方 fetchAvailableModels.json 里 Gemini 全系一致的 51 项 MIME；
+// 官方目录若新增类型，同步补这里即可。
+const MIME = {
+  'application/json': true,
+  'application/msword': true,
+  'application/pdf': true,
+  'application/rtf': true,
+  'application/vnd.ms-excel': true,
+  'application/vnd.ms-powerpoint': true,
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': true,
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': true,
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': true,
+  'application/x-ipynb+json': true,
+  'application/x-javascript': true,
+  'application/x-python-code': true,
+  'application/x-typescript': true,
+  'audio/aac': true,
+  'audio/flac': true,
+  'audio/l16': true,
+  'audio/m4a': true,
+  'audio/mp3': true,
+  'audio/mp4': true,
+  'audio/mpeg': true,
+  'audio/ogg': true,
+  'audio/opus': true,
+  'audio/vnd.wave': true,
+  'audio/wav': true,
+  'audio/wave': true,
+  'audio/webm': true,
+  'audio/webm;codecs=opus': true,
+  'audio/x-wav': true,
+  'image/heic': true,
+  'image/heif': true,
+  'image/jpeg': true,
+  'image/png': true,
+  'image/webp': true,
+  'text/css': true,
+  'text/csv': true,
+  'text/html': true,
+  'text/javascript': true,
+  'text/markdown': true,
+  'text/plain': true,
+  'text/rtf': true,
+  'text/x-python': true,
+  'text/x-python-script': true,
+  'text/x-typescript': true,
+  'text/xml': true,
+  'video/audio/s16le': true,
+  'video/audio/wav': true,
+  'video/jpeg2000': true,
+  'video/mp4': true,
+  'video/text/timestamp': true,
+  'video/videoframe/jpeg2000': true,
+  'video/webm': true,
+};
+const MIME_LIT = 'new Map(Object.entries(' + JSON.stringify(MIME) + '))';
+
 const optLit = m => '{label:' + JSON.stringify(m.label) +
   ',value:0,modelAlias:8,__agUid:' + JSON.stringify(m.uid) +
-  ',disabled:!1,supportsImages:!0,supportedMimeTypes:new Map(),betaWarningMessage:"",isBeta:!1,pricingType:0,description:"",quotaInfo:{remainingFraction:1,resetTime:{seconds:"0",nanos:0}},tagTitle:"New",tagDescription:""}';
+  ',disabled:!1,supportsImages:!0,supportedMimeTypes:' + MIME_LIT + ',betaWarningMessage:"",isBeta:!1,pricingType:0,description:"",quotaInfo:{remainingFraction:1,resetTime:{seconds:"0",nanos:0}},tagTitle:"New",tagDescription:""}';
 const ARR = '[' + MODELS.map(optLit).join(',') + ']';
 // 官方目录（fetchAvailableModels 的 Recommended 组）已把同名列进推荐，且每次刷新下发的内容会变；
 // 直接 concat 会让同一 label 出现两项（"偶发下拉重复"根因）。三处注入统一先剔除官方同名牌，
@@ -157,6 +222,14 @@ const patches = [
   { name: 'I select report',
     old: 'let I=Zt((F,D=!0)=>{r("selected_model_changed",ah({name:F.label},"model label from server-controlled set"));let N=',
     neu: 'let I=Zt((F,D=!0)=>{r("selected_model_changed",ah({name:F.label},"model label from server-controlled set"));try{globalThis.__agSelLabel=F.label;let u=F&&F.__agUid;if(u)fetch("http://127.0.0.1:8937/__agtarget?uid="+encodeURIComponent(u)+"&label="+encodeURIComponent((F&&F.label)||"")).catch(()=>{});}catch{}let N=' },
+  // 会话面板「…→ Export」的静默失败（2026-12-02 修）：导出把一个 text/plain Blob 交给 l4e()，
+  // 而 l4e() 只放行 application/octet-stream 与 image/video/audio/font（t4c 白名单），
+  // 其余直接 throw new Error("")，错误被 catch 后只 console.error 到 DevTools。
+  // 现象：点 Export 无对话框、无提示、不落文件，遥测里也没有 header-export-md（该事件在下载后才上报）。
+  // 改成白名单内的 octet-stream，download 属性仍按 <会话标题>.md 命名，内容与扩展名不变。
+  { name: 'export blob type',
+    old: 'w$c=t=>{let e=new Blob([t],{type:"text/plain"});return l4e(e)}',
+    neu: 'w$c=t=>{let e=new Blob([t],{type:"application/octet-stream"});return l4e(e)}' },
 ];
 
 let ok = true;

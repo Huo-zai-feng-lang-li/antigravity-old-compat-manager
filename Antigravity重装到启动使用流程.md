@@ -1,6 +1,7 @@
 # Antigravity IDE 重装到启动使用流程
 
 > 适用：IDE 版本 2.5.5，compat 管理器已含「证书绕过」+「自动接管图标」+「健康态跳过补丁」功能。
+> **换新电脑（空机、没有旧环境和历史备份）请看 `新电脑从零安装.md`，本文只覆盖同机覆盖重装。**
 > 本流程目标：重装后从 0 到能正常发消息对话。
 > 启动性能：桌面双击到 IDE 窗口出现约 **3.7 秒**（2026-09-11 优化后，最初 20.8 秒）。首次重装后打补丁需几秒，后续启动健康态自动跳过。
 
@@ -64,6 +65,26 @@ D:\Desktop\Super-File\AI-IDE\AI\反重力\antigravity-old-compat-manager\一键�
 > 如果弹出 GUI 窗口，选「应用」即可。
 > 补丁打完后，后续每次启动会自动检测文件哈希，已匹配当前版本则跳过补丁，1.2 秒内启动 IDE。只有重装/更新 IDE 后才会重新打补丁。
 
+### 第 4.5 步：打「模型放行 + 缺陷修复」补丁（必做）
+
+第 4 步只负责基础稳定层（启动器白名单 / 证书绕过 / 图标接管），**不含**模型放行，也不含下面两处官方缺陷修复；重装后 workbench 是全新官方文件，所以必须再跑一次：
+
+```
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\应用模型放行.ps1 -ForceKill
+```
+
+（旧名 `放行Claude六档.ps1` 仍可用，会自动转发；它早就不放行 Claude 了，别被文件名误导。）
+
+脚本从 `model-unlock\assets\prod-wb-pre-claude.js` 还原后，一次注入 **7 个补丁锚点**（6 处模型/路由 + 1 处会话导出；贴图 MIME 表随模型项一起写入）：
+
+| 类别 | 补丁 | 解决什么 |
+|---|---|---|
+| 模型放行（5 处） | 下拉 / 可见列表 / store / 回显 / 选择回调 | 让下拉出现 Gemini 4 Hydrogen 两档 + Gemini 3 Flash，并把真实 uid 经 zk 旁路改道 |
+| 贴图 | `supportedMimeTypes` 注入官方 51 项 MIME | 合成项贴图不再弹 `Invalid Media / Selected model does not support this media type` |
+| 导出 | `export blob type`（text/plain → application/octet-stream） | 会话面板「… → Export」不再静默失败 |
+
+期望输出：7 个 `<name> anchor count = 1` → `SYNTAX OK` → `product.json checksum synced`。
+
 ### 第 5 步：启动使用
 
 直接点**桌面的 Antigravity 图标**（已被自动改写成兼容启动），或点开始菜单里的 Antigravity。
@@ -73,6 +94,11 @@ D:\Desktop\Super-File\AI-IDE\AI\反重力\antigravity-old-compat-manager\一键�
 ### 第 6 步：验证
 
 在对话框发一条消息，确认模型能正常出字。
+
+再补两项实测（`node model-unlock\verify-workbench.mjs` 输出 `ALL-MODELS OK` 只证明注入在，不证明行为对）：
+
+1. **贴图**：选中合成档（如 Gemini 4 Hydrogen (High Effort)）→ 贴一张 PNG → 不应再出现 `Invalid Media` 红条。
+2. **导出**：会话面板右上 `…` → Export → 到 `%USERPROFILE%\Downloads\` 看有没有 `<会话标题>.md`。该功能**没有保存框、也没有成功提示**，文件出现即成功。
 
 ---
 
@@ -102,7 +128,9 @@ D:\Desktop\Super-File\AI-IDE\AI\反重力\antigravity-old-compat-manager\一键�
 3. 任务管理器 → Antigravity 进程 → 详细信息/模块，确认加载了 version.dll
 4. 如果是放 DLL 之前启动的 IDE，完全关闭后重启（DLL 只在启动时加载）
 
-### Q2.5：新会话首次发送，Gemini 3.8 不响应（消息已发出但模型不回）
+### Q2.5：新会话首次发送不响应（消息已发出但模型不回）
+
+> 2026-10 首次复现于 Gemini 3.8；3.8 已于 2026-11-30 下线，本节保留作同类问题的排查参考（3.8 相关字样请替换成你当前在用的档位）。
 
 **现象**：新建对话后选 Gemini 3.8 Flash（High）发消息，消息能提交、界面不弹错，但模型一直不回字。此时**换成 Claude 等非 Gemini 模型发送一句**，能正常回；再切换回 Gemini 3.8，也恢复正常可用。
 
@@ -159,6 +187,25 @@ IDE 正在运行时不能打补丁。完全关闭所有 Antigravity 进程后再
 2. 任务管理器 → Antigravity 主进程 → 命令行，**必须**含 `--remote-debugging-port=9000 --ignore-certificate-errors`；若只有 `--reuse-window` 说明被旧实例复用（旧实例无证书绕过）。
 3. 修复：彻底关闭所有 Antigravity + `language_server_windows_x64`（任务管理器确认无残留），再双击**桌面兼容图标**启动。切勿直接双击 `D:\Antigravity\Antigravity.exe`。
 
+### Q8：重装 IDE 后，贴图和「… → Export」是不是又坏了？
+
+分开看，两件事的成因不一样：
+
+| 现象 | 重装后 | 原因 |
+|---|---|---|
+| 合成档贴图弹 `Invalid Media` | 默认不出现（因为压根没有合成档可选）；重新放行后也不会复发 | `patch-workbench.mjs` 现在给合成项注入官方 51 项 MIME 表 |
+| 点 Export 无反应、无文件 | **一定会坏，直到跑过第 4.5 步** | 官方原版 bug：导出用 `text/plain` Blob，被 `l4e()` 的类型白名单拒绝并 `throw new Error("")`，外层 catch 只写 DevTools |
+
+判断补丁在不在：
+
+```
+node model-unlock\verify-workbench.mjs     # 期望 ALL-MODELS OK
+```
+
+再实测两项最稳：合成档贴一张 PNG（不弹红条）；会话 `… → Export`（`%USERPROFILE%\Downloads\<会话标题>.md` 出现即成功，无保存框无提示）。
+
+> 若 verify 报 `MISMATCH` 或锚点失配：说明 workbench 被 IDE 更新/重装覆盖，或换了不同版本安装包（基线只对应伪装 2.5.5 那套），按第 4.5 步重跑，仍失败则见 SOP 第四节。
+
 ---
 
 ## 五、关键路径速查
@@ -178,19 +225,22 @@ IDE 正在运行时不能打补丁。完全关闭所有 Antigravity 进程后再
 
 ---
 
-## 六、放行 Claude 5.5 六档 / 未来新模型（可选叠加层）
+## 六、模型放行叠加层（当前 = Gemini 4 Hydrogen 两档 + Gemini 3 Flash）
 
-一到五节让 IDE 能稳定启动并发消息（基础稳定层，默认 Gemini 3.8）。若还要在下拉里用 **Claude Opus/Sonnet 5.5 六档**或以后官方发布的新模型：
+一到五节让 IDE 能稳定启动并发消息（基础稳定层）。第 4.5 步打的就是这一层，内容随 `model-unlock\patch-workbench.mjs` 顶部的 `MODELS` 表变化，当前三项：
 
-1. 完全关闭 Antigravity（含残留 language_server，确认任务管理器里无残留）。
-2. 在兼容管理器目录运行：`pwsh -NoProfile -ExecutionPolicy Bypass -File .\放行Claude六档.ps1 -ForceKill`（自动关进程 → 从干净基线还原 workbench → 注入六档 → node 语法校验，失败自动回滚，绝不留半成品）。
-3. 双击桌面 Antigravity 图标启动；下拉应见 Gemini 3.8 + Claude 5.5 六档（启动仍默认 3.8，手动切到 Claude 档即用）。
-   - **2026-10-23 实测**：官方实时目录已下发 Claude 5.5 六档，已放行并端到端验证通过（选 Claude Sonnet 5.5 (High) 发 "say ok" 正常流式回复）。
-   - **Gemini 4 Argon 暂不可用**：官方 fetchAvailableModels 目录中 `argon` / `gemini-4` / `gemini5` / `gemini-3.9` 全部 0 命中，官方尚未发布；等官方下发后再按 SOP 抓真实 uid 放行。
+| 下拉显示名 | uid |
+|---|---|
+| Gemini 4 Hydrogen (Fast) | `gemini-4-hydrogen-sonar` |
+| Gemini 4 Hydrogen (High Effort) | `gemini-4-hydrogen-sonar-high` |
+| Gemini 3 Flash (Fast) | `gemini-3-flash` |
 
-- IDE 自动更新覆盖 workbench 后，重跑该脚本即可恢复（脚本幂等，可重复运行）。
-- 以后发布新模型（如 Gemini 3.9/4.0、Claude 新版）：改 `model-unlock/patch-workbench.mjs` 顶部映射表后重跑；完整原理与步骤见 `SOP-新模型放行.md`、`model-unlock/README.md`。
+同一脚本还附带两处官方缺陷修复（贴图 MIME 表、会话 Export 的 Blob 类型），所以**重装后即使只要官方模型，也建议跑一次**，否则 Export 一直是坏的。
+
+- IDE 自动更新/重装覆盖 workbench 后，重跑该脚本即可恢复（脚本幂等，可重复运行；`StableBootstrap` 检测到 `_agGemini37` + `__agUid` 双标记时不会再覆盖它）。
+- 以后发布新模型（Gemini 新版、Claude 新版）：改 `MODELS` 一行后重跑；原理与步骤见 `SOP-新模型放行.md`、`model-unlock/README.md`。
+- **版本前提**：补丁基线 `model-unlock\assets\prod-wb-pre-claude.js` 是这套安装包（伪装 2.5.5 / 真实 1.20.6）的 Gemini37 态快照。换**不同版本**安装包重装时锚点会失配——脚本打印 `ANCHOR CHECK FAILED — 不写入` 并退出，不会写坏文件；此时要么换回同版本安装包，要么按 SOP 第四节重新采基线/重定位锚点。
 
 ## 七、一句话总结
 
-> 装 IDE → 把 version.dll + config.json 复制到 IDE 根目录 → 跑「一键安装稳定模式」（自动打补丁+自动接管图标）→ 点桌面图标用；需要 Claude 5.5 六档/未来新模型时，再关 IDE 跑一次 `放行Claude六档.ps1 -ForceKill`。
+> 装 IDE → 把 version.dll + config.json 复制到 IDE 根目录 → 跑「一键安装稳定模式」（自动打补丁+自动接管图标）→ **再跑一次 `应用模型放行.ps1 -ForceKill`（模型放行 + 贴图/导出两处修复）** → 点桌面图标用。

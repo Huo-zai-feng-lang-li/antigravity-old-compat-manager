@@ -1,7 +1,8 @@
-# 旧版 Antigravity 放行新模型 SOP（Claude 5.5 六档 / 未来 Gemini·Claude）
+# 旧版 Antigravity 放行新模型 SOP（当前：Gemini 4 Hydrogen 两档 + Gemini 3 Flash）
 
 > 适用：锁死不升级的旧版 Antigravity（真实 1.20.6，安装在 `D:\Antigravity`），经 compat-manager + zk 插件在本地代理/前端补丁层放行官方新模型。
-> 最近更新：2026-10-04。已实测放行 **Claude Opus/Sonnet 5.5 各 High/Medium/Low 六档**，Gemini 3.8 保持可用，IDE 不卡死。前端工具链已收敛到随仓库入库的 **`model-unlock/`**（一键脚本 `放行Claude六档.ps1 -ForceKill`；`evidence/` 仅留历史一次性取证、不入库）。
+> 最近更新：2026-12-02。当前放行 **Gemini 4 Hydrogen (Fast / High Effort) + Gemini 3 Flash (Fast)**；Claude 5.5 六档与 Gemini 3.8 三档已因账号档位收窄 / 官方下线退出列表（历史见第七节）。
+> 一键入口已更名为 **`应用模型放行.ps1 -ForceKill`**（旧名 `放行Claude六档.ps1` 保留为自动转发入口）。
 
 ## 一、原理（三段，已端到端验证）
 
@@ -17,19 +18,35 @@
 
 `model-unlock\patch-workbench.mjs` 顶部的 `MODELS` 数组是**唯一前端映射表**；后端 zk/compat 通用读 uid，**加模型零改后端**。
 
-当前六档（uid 必须与官方完全一致，**Medium 后缀是全称 `-medium`，写 `-med` 会 404**）：
+当前三项（uid 必须与官方完全一致，**写错就是 404；`-medium` 不能缩成 `-med`**）：
 
-| 显示名 label | 真实 uid |
-|---|---|
-| Claude Opus 5.5 (High/Medium/Low) | `claude-opus-5-5-high` / `-medium` / `-low` |
-| Claude Sonnet 5.5 (High/Medium/Low) | `claude-sonnet-5-5-high` / `-medium` / `-low` |
+| 显示名 label | 真实 uid | 说明 |
+|---|---|---|
+| Gemini 4 Hydrogen (Fast) | `gemini-4-hydrogen-sonar` | 思考预算 4000，TTFT 约 6.7s |
+| Gemini 4 Hydrogen (High Effort) | `gemini-4-hydrogen-sonar-high` | 思考预算 16384，TTFT 16~18s，长任务用 |
+| Gemini 3 Flash (Fast) | `gemini-3-flash` | 兜底档：TTFT 1.35s、流式吐明文 thought、不在下线名单 |
+
+> 历史：Claude Opus/Sonnet 5.5 六档（2026-10 放行）在 2026-11 账号 tier 下直连 404，已移出；Gemini 3.8 三档 2026-11-30 官方下线，由 `model-health.json` 驱动的 agBlock 屏蔽。两者都不要再加回 `MODELS`。
+
+## 二·五、命名对照（别被历史代号带偏）
+
+这套工具里有一批 2026-07 ~ 2026-10 留下的名字，**它们指的是补丁机制，不是当前在用的模型**：
+
+| 看到的名称 | 实际含义 | 要不要改 |
+|---|---|---|
+| `Gemini37` 模式、`_agGemini37` 标记、`prod-wb-pre-claude.js` 基线 | workbench 兼容补丁（本地代理 + 白名单）的代号与快照文件名。启动器靠 `_agGemini37` + `__agUid` 双标记判断"补丁已就位"，改名会破坏健康检查 | **不改**，只当历史标识看 |
+| `放行Claude六档.ps1` | 旧一键脚本名（Claude 5.5 六档是当时的放行对象）。已更名 `应用模型放行.ps1`，旧名保留为转发 | 用新名 |
+| `Claude 5.5 六档` | 2026-10 的放行对象，现账号 tier 下 404，已移出 `MODELS` | 不再使用 |
+| `Gemini 3.8` | 2026-11-30 官方下线，服务端目录已无此档；旧客户端硬编码项由 agBlock 屏蔽 | 不再使用 |
+
+当前真实在用的是 **Gemini 4 Hydrogen (Fast / High Effort) + Gemini 3 Flash**，以 `patch-workbench.mjs` 的 `MODELS` 为准。
 
 ## 三、放行一个新模型（如未来 Gemini 3.9 / 4.0、Claude 新版）
 
 1. **取真实 uid**：以官方 `fetchAvailableModels` 返回为准。快照存于 `model-unlock/fetchAvailableModels.json`；**新模型发布后用护栏脚本抓最新目录**：`node model-unlock/capture-official-catalog.mjs check`→`install`→彻底重启 IDE→把生成的 `_agcap/_ag-models-catalog.json` 覆盖为该快照→`restore` 撤探针，再跑 `node model-unlock/list-official-uids.mjs` 列全部 uid（完整傻瓜步骤、报错对照、锚点失配处理见 `model-unlock/说明书-以后加新模型看这里.md`）。命名规律：Gemini `gemini-X.Y-flash-{high,medium,low,tiered}`；Claude `claude-{sonnet,opus}-<ver>-{high,medium,low}`。**不要凭缩写猜**（-med 404 教训）。
 2. **加一行**：在 `model-unlock\patch-workbench.mjs` 的 `MODELS` 追加 `{ label: '下拉显示名', uid: '真实uid' }`（六档都借 modelAlias:8，无需改其它）。
 3. **关 IDE**：完全退出 Antigravity（含残留 language_server，确认 `ag=0 ls=0`）。
-4. **一键应用**：`pwsh -File .\放行Claude六档.ps1 -ForceKill`（脚本从干净基线还原→注入→node --check，幂等；直接 `node model-unlock\patch-workbench.mjs` 等价）。
+4. **一键应用**：`pwsh -File .\应用模型放行.ps1 -ForceKill`（旧名 `放行Claude六档.ps1` 仍可用，会自动转发；脚本从干净基线还原→注入→node --check，幂等；直接 `node model-unlock\patch-workbench.mjs` 等价）。
 5. **启动验证**：桌面 Antigravity 图标（wscript→Launch-StableHidden.vbs）。下拉见新项、启动默认 3.8；选中发 "say ok"，正常流式出字、不卡死。
 6. **落盘/网络确认（最硬证据）**：选中后 zk 的 `_agcap/_ag-selected.json` 里 `last.uid` 应为该 uid（120 分钟新鲜窗口）；正常流式出字即网关 200、`modelVersion` 为该 uid。404 = uid 写错（如把 `-medium` 写成 `-med`）；Working 久挂 = 误用了非 alias:8 外壳。正式干净 vsix 不含 h2route/h2probe 录制探针（历史探针脚本留在 evidence/，不入库）。
 
@@ -39,11 +56,14 @@
 
 IDE 自动更新或修复会覆盖 `workbench.desktop.main.js`，Claude 注入会丢（3.8 的 Gemini37 补丁由 compat-manager 启动器自愈，Claude 这层目前用独立脚本恢复）：
 
-- 完全退出 IDE → 运行 `pwsh -File .\放行Claude六档.ps1 -ForceKill` → 重新启动。
+- 完全退出 IDE → 运行 `pwsh -File .\应用模型放行.ps1 -ForceKill` → 重新启动。
 - 干净基线 `model-unlock\assets\prod-wb-pre-claude.js`（23,825,890 字节，Gemini37 补丁态，随仓库入库）是脚本的还原源，勿删。
-- 若 IDE 跨大版本导致 5 个锚点失配（脚本会打印 `ANCHOR CHECK FAILED` 且不写入），需按第三节重新定位 workbench 锚点（渲染链 nKc/dutE/vKc/Kun/I，逆向脚本在 evidence/inspect-*.mjs、dump-anchors.mjs）。
+- 若 IDE 跨大版本导致锚点失配（脚本会打印 `ANCHOR CHECK FAILED` 且不写入），需按第三节重新定位 workbench 锚点（渲染链 nKc/dutE/vKc/Kun/I，逆向脚本在 evidence/inspect-*.mjs、dump-anchors.mjs）。脚本现在一共 7 个锚点：6 处模型/路由注入（下拉 nKc、可见列表 dutE、vKc、自动选中、Kun 回显、I 选择上报）+ 1 处会话导出 Blob 类型；贴图 MIME 表写在模型项字面量里，随 6 处模型锚点一起注入，不单独计锚点。
 
 ## 五、zk 扩展更新（后端固化）
+
+> **当前部署版本 = `zk-agent.zk-proxy-pro-9.9.537`**（2026-12-01 转正）。它以 9.9.536 的 catalog-repair 为基础，含 `defaultAgentModelId` 兜底 + 推荐组补齐。9.9.537 之前的 9.9.530 段落是历史记录，**换机时以 9.9.537 为准**。
+> 换机获取方式二选一：① 从旧机整目录复制 `%USERPROFILE%\.antigravity\extensions\zk-agent.zk-proxy-pro-9.9.537`（最稳，含运行态）；② 在 `Antigravity-Injection` 仓库按 `package.json` 版本 build 出 vsix 再 `--install-extension`（`*.vsix` 不入 git，`dist/` 为空属正常）。
 
 后端改动已落源码项目 `Antigravity-Injection`，当前发布版 **9.9.530**：`dist/zk-proxy-pro-9.9.530.vsix`（含 `/__agtarget` 与 `_agReadSelected`，**不含** FAM/H2 tee 等实验探针；9.9.529 是首个含本功能的同版本本地修订，9.9.530 为规范化 bump 发布版，二者后端代码一致）。安装该 vsix（或按版本同步源码重新 build）即可保留旁路改道。
 
@@ -65,6 +85,8 @@ IDE 自动更新或修复会覆盖 `workbench.desktop.main.js`，Claude 注入�
 
 ## 七、已知边界 / 后续可选增强
 
+- **会话面板「…→ Export」点了没反应（2026-12-02 修）**：导出走 `w$c()` 造 `text/plain` Blob → `l4e()`，而 `l4e()` 里的 `t4c()` 白名单只放行 `application/octet-stream` 与 image/video/audio/font，其余直接 `throw new Error("")`；外层 `catch` 只有 `console.error`，所以既无提示也不落文件，遥测里连 `header-export-md` 都没有（该事件在下载成功后才上报）。`patch-workbench.mjs` 的 `export blob type` 补丁把 Blob 类型改成 `application/octet-stream`，`download` 属性仍按 `<会话标题>.md` 命名，产物落在默认下载目录（无保存框、无成功提示，属设计如此）。
+- **合成项的媒体能力必须显式声明（2026-12-01 修）**：输入框用 `JEo(media, currentModelConfig.supportedMimeTypes)` 逐条校验、发送前用 `HYc()` 过滤，取到值必须严格 `=== true`。旧版注入写的是 `supportedMimeTypes:new Map()`（空表），所以选中任何合成项再贴图必然弹 `Invalid Media / Selected model does not support this media type`；即使绕过界面，`HYc()` 也会把媒体静默过滤掉再发送。现在 `patch-workbench.mjs` 用官方目录里 Gemini 全系一致的 51 项 MIME 常量 `MIME` 注入，改 `MODELS` 时无需再动；官方若新增 MIME 类型，补 `MIME` 后重打补丁即可。
 - 启动默认模型固定为官方 3.8（条件 concat 已保证不强选合成项）；合成模型仅用户主动选。
 - **Gemini 4 / Orchestrator 在本机旧 IDE 上不可放行（2026-11-16 实测）**：官方虽已于 2026-11-12 发布 `gemini-4-hydrogen` / `gemini-4-argon` / `gemini-4-carbon` 与 `orchestrator-{argon,carbon}`，但本机实时 `fetchAvailableModels` 目录仍是 23 models、上述 uid 全部 0 命中；用当前有效 OAuth 令牌直连 `v1internal:streamGenerateContent`，同令牌的 `gemini-3.8-flash-high` 返回 200，而 `gemini-4-{hydrogen,hydrogen-high,hydrogen-low,hydrogen-xhigh,argon,argon-high,carbon,carbon-high}` 与 `orchestrator-{argon,carbon}` / `orchestrator` / `agent-orchestrator-argon` **全部 404 `Requested entity was not found.`**。换 UA（2.5.5 / 2.6.0 / CLI 1.0）与换 `project` 参数均不改变目录。`_ag-models-loadcodeassist.json` 显示 `currentTier=standard-tier`、`paidTier=g1-pro-tier`（Pro 信息存在但当前档位仍是 standard）；官方博客明确 Hydrogen / Orchestrator 面向 **paid Google AI Pro / Ultra** 推送。**结论：不要把 Gemini 4 写进 `MODELS`**——离线注入能过、网关必 404；要用只能换官方新版 Antigravity App/CLI（`agy models`）或先确认账号/地区满足 paid Pro 推送。
 - **偶发下拉重复（2026-11-13 已修）**：官方目录 `fetchAvailableModels` 现在会周期性把 Claude 5.5 六档、Gemini 3.8 Medium/Low 以 `recommended:true` 下进 `agentModelSorts`，经 `pUc` 生成 Recommended 组后，旧版 nKc 再无条件 concat 一次，同一 label 就出现两项；刷新没带 sorts 时又正常，表现为"偶发"，切模型会触发配置重刷所以更容易碰到。现在三处 concat 前统一用 `LABELS` 剔除官方同名牌（保留带 `__agUid` 的合成项——官方同名项没有 `__agUid`，选中会被回退上报成默认 3.8）。`verify-workbench.mjs` 用 `agDedup` 计数 = 3 断言防回退。
