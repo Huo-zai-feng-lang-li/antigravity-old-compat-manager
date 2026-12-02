@@ -89,6 +89,6 @@ node model-unlock/verify-workbench.mjs
 
 * **合成项要能贴图/传文件，`supportedMimeTypes` 不能是空 Map**：界面用 `JEo()` 逐条查 `get(mime) === true`，空表直接弹 `Invalid Media / Selected model does not support this media type`（发送前 `HYc()` 还会把媒体静默丢掉）。`patch-workbench.mjs` 现用 `MIME`（官方 Gemini 全系 51 项）统一注入，2026-12-01 修。
 
-* **会话「… → Export」点了没反应是官方 bug，不是操作问题**：`w$c()` 造的是 `text/plain` Blob，而 `l4e()` 的类型白名单只认 `application/octet-stream` 和 image/video/audio/font，其余直接 `throw new Error("")`，错误被 catch 吞进 DevTools。`patch-workbench.mjs` 的 `export blob type` 补丁改成 octet-stream，导出即 `<会话标题>.md` 静默落到下载目录（2026-12-02 修）。
+* **会话「… → Export」点了没反应是官方 bug，不是操作问题**：`w$c()` 造的是 `text/plain` Blob，而 `l4e()` 的类型白名单只认 `application/octet-stream` 和 image/video/audio/font，其余直接 `throw new Error("")`，错误被 catch 吞进 DevTools。`patch-workbench.mjs` 的 `export blob type` 补丁改成 octet-stream，导出即 `<会话标题>.md` 静默落到 IDE 进程的当前工作目录（无保存框无提示；2026-12-02 修）。
 
 * **同名去重方向不能反**：官方 Recommended 组里已经会出现同名项（2026-11 时是 Claude 5.5 六档、Gemini 3.8 Medium/Low），但它们**没有 `__agUid`**，选中会被 `/__agtarget` 回退上报成默认档（当时是 `gemini-3.8-flash-high`，界面选 Claude、实际跑 3.8）。所以去重一律"留合成项、剔官方同名牌"，三处 concat 前都用 `LABELS` 过滤（`agDedup` 标记，`verify-workbench.mjs` 断言计数 = 3）。

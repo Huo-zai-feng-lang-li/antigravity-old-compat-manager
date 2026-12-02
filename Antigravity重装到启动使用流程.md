@@ -98,7 +98,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\应用模型放行.ps1 -ForceKil
 再补两项实测（`node model-unlock\verify-workbench.mjs` 输出 `ALL-MODELS OK` 只证明注入在，不证明行为对）：
 
 1. **贴图**：选中合成档（如 Gemini 4 Hydrogen (High Effort)）→ 贴一张 PNG → 不应再出现 `Invalid Media` 红条。
-2. **导出**：会话面板右上 `…` → Export → 到 `%USERPROFILE%\Downloads\` 看有没有 `<会话标题>.md`。该功能**没有保存框、也没有成功提示**，文件出现即成功。
+2. **导出**：会话面板右上 `…` → Export → 生成 `<会话标题>.md`。该功能**没有保存框、也没有成功提示**，文件出现即成功。落点不是系统「下载」文件夹，而是 **IDE 进程的当前工作目录**（从桌面图标启动时通常就在启动目录，本项目实测出现在 `D:\Desktop`、`D:\Desktop\脚本\uu`）；找不到就按文件名全盘搜一下。
 
 ---
 
@@ -202,7 +202,7 @@ IDE 正在运行时不能打补丁。完全关闭所有 Antigravity 进程后再
 node model-unlock\verify-workbench.mjs     # 期望 ALL-MODELS OK
 ```
 
-再实测两项最稳：合成档贴一张 PNG（不弹红条）；会话 `… → Export`（`%USERPROFILE%\Downloads\<会话标题>.md` 出现即成功，无保存框无提示）。
+再实测两项最稳：合成档贴一张 PNG（不弹红条）；会话 `… → Export`（出现 `<会话标题>.md` 即成功；无保存框无提示，落点是 IDE 进程工作目录，不在「下载」文件夹）。
 
 > 若 verify 报 `MISMATCH` 或锚点失配：说明 workbench 被 IDE 更新/重装覆盖，或换了不同版本安装包（基线只对应伪装 2.5.5 那套），按第 4.5 步重跑，仍失败则见 SOP 第四节。
 
