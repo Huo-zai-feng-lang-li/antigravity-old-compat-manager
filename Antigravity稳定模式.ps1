@@ -42,7 +42,7 @@ function Format-Status {
     $installedName = Get-ModeDisplayName $Status.InstalledMode
     $cleanMessage = $Status.Message
     if ($cleanMessage.Contains('Gemini37')) {
-        $cleanMessage = $cleanMessage.Replace('Gemini37', '兼容模式')
+        $cleanMessage = $cleanMessage.Replace('Gemini37 模式', '兼容模式').Replace('Gemini37', '兼容')
     }
     @(
         "结果：$cleanMessage"
